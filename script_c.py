@@ -10,6 +10,23 @@ C_DIR = os.path.join(REPO_ROOT, "C")
 CONSOLIDATED_FOLDER_NAME = "Consolidated"
 
 
+def resolve_drive_path(raw_args):
+    """Turn the script's positional CLI args into a clean drive path.
+
+    Handles the common /Volumes/Ex 2 problem: if the path contains a space
+    and the user forgot to quote it, the shell splits it into multiple
+    argv entries (e.g. ['/Volumes/Ex', '2']). Rejoining them with a space
+    recovers the original path. Also strips stray quote characters and
+    a trailing slash so paths stay consistent.
+    """
+    drive_path = " ".join(raw_args).strip()
+    drive_path = drive_path.strip("'\"")
+    drive_path = os.path.expanduser(drive_path)
+    if len(drive_path) > 1:
+        drive_path = drive_path.rstrip("/")
+    return drive_path
+
+
 def gather_b_manifest():
     """Return {relative_path: size_in_bytes} for every file currently in B/."""
     manifest = {}
@@ -138,15 +155,19 @@ def write_report(target_drive, dest_root, total_files, verified, missing, size_m
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         print("Usage: python script_c.py <target_drive_path>")
         print("Example: python script_c.py /Volumes/ConsolidatedDrive")
+        print('If the drive name has a space in it, quote it:')
+        print('  python script_c.py "/Volumes/Ex 2"')
         sys.exit(1)
 
-    target_drive = sys.argv[1]
+    target_drive = resolve_drive_path(sys.argv[1:])
 
     if not os.path.isdir(target_drive):
         print(f"Error: '{target_drive}' is not a valid directory or is not mounted.")
+        if " " in target_drive:
+            print('Tip: quote paths that contain spaces, e.g. "/Volumes/Ex 2"')
         sys.exit(1)
 
     if not os.path.isdir(B_DIR) or not any(
